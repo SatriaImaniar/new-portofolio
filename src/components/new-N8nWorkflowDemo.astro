@@ -1,0 +1,338 @@
+---
+// N8nWorkflowDemo.astro
+// Demo live: teks pengunjung -> agent telemetry -> n8n -> 9Router -> model AI -> hasil asli.
+// Tidak ada angka atau log dummy. Semua hasil berasal dari request sungguhan.
+const steps = [
+  {
+    title: "Your browser",
+    desc: "Sends the text over HTTPS to the public gateway.",
+  },
+  {
+    title: "Gateway",
+    desc: "Checks the length, allows 5 requests per minute per visitor and 100 per day for everyone.",
+  },
+  {
+    title: "n8n webhook",
+    desc: "Runs on a private network only. It needs a secret header and checks the input again.",
+  },
+  {
+    title: "AI router",
+    desc: "Forwards the text to a Gemini model with a strict classification prompt.",
+  },
+  {
+    title: "Validation",
+    desc: "A code step accepts only known category and urgency values. Anything else becomes a safe default.",
+  },
+  {
+    title: "Response",
+    desc: "Only the category and urgency come back to your browser.",
+  },
+];
+const samples = [
+  "Login keeps failing after the latest app update.",
+  "It would be great to have a dark mode option.",
+  "How do I export my monthly report as a PDF?",
+  "Love the new dashboard, it loads so much faster.",
+];
+---
+
+<div class="n8n-demo min-h-screen bg-zinc-950 text-zinc-300 font-sans antialiased selection:bg-emerald-500/20 selection:text-emerald-200">
+  <header class="sticky top-0 z-40 border-b border-zinc-800/80 bg-zinc-950/80 backdrop-blur-md">
+    <div class="max-w-4xl mx-auto flex items-center justify-between h-16 px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-center text-rose-400">
+          <svg
+            class="w-4 h-4"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          >
+            <circle cx="18" cy="5" r="3"></circle>
+            <circle cx="6" cy="12" r="3"></circle>
+            <circle cx="18" cy="19" r="3"></circle>
+            <line x1="8.6" y1="13.5" x2="15.4" y2="17.5"></line>
+            <line x1="15.4" y1="6.5" x2="8.6" y2="10.5"></line>
+          </svg>
+        </div>
+        <span class="text-white font-semibold text-sm tracking-tight">
+          AI feedback triage on n8n
+        </span>
+      </div>
+      <a
+        href="/#projects"
+        class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-zinc-400 hover:text-white bg-zinc-900/60 hover:bg-zinc-800 border border-zinc-800 rounded-lg transition-colors"
+      >
+        <svg
+          class="w-3.5 h-3.5"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          viewBox="0 0 24 24"
+        >
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            d="M10 19l-7-7m0 0l7-7m-7 7h18"
+          ></path>
+        </svg>
+        Back to portfolio
+      </a>
+    </div>
+  </header>
+
+  <main class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-10">
+    <section class="space-y-2">
+      <h1 class="text-2xl sm:text-3xl font-semibold text-white tracking-tight">
+        Try the workflow yourself
+      </h1>
+      <p class="text-sm text-zinc-400 max-w-2xl leading-relaxed">
+        Type a short piece of customer feedback. A real n8n workflow running on
+        my home server sends it to an AI model, which labels it by type and
+        urgency. Nothing on this page is pre-recorded.
+      </p>
+    </section>
+
+    <!-- Form -->
+    <section class="rounded-2xl border border-zinc-800/80 bg-zinc-900/40 p-5 sm:p-6 space-y-4">
+      <form id="triage-form" class="space-y-4" novalidate>
+        <div class="space-y-2">
+          <label for="triage-text" class="text-sm font-medium text-white">
+            Customer feedback
+          </label>
+          <textarea
+            id="triage-text"
+            rows="4"
+            maxlength="500"
+            placeholder="Example: The app crashes every time I open the settings page."
+            class="w-full rounded-xl bg-zinc-950 border border-zinc-800 focus:border-emerald-500/60 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 px-3.5 py-3 text-sm text-zinc-100 placeholder:text-zinc-600 resize-y"
+          ></textarea>
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500">
+            <span>Or start from an example:</span>
+            <span id="triage-count" class="font-mono">
+              0 / 500
+            </span>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            {samples.map((s) => (
+              <button
+                type="button"
+                data-text={s}
+                class="sample-btn text-left text-xs px-3 py-1.5 rounded-lg border border-zinc-800 bg-zinc-900 hover:bg-zinc-800 hover:text-white text-zinc-400 transition-colors"
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <button
+          id="triage-submit"
+          type="submit"
+          class="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-medium transition-colors"
+        >
+          Analyze feedback
+        </button>
+      </form>
+
+      <div
+        id="triage-error"
+        role="alert"
+        class="hidden rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300"
+      ></div>
+
+      <div
+        id="triage-result"
+        aria-live="polite"
+        class="hidden rounded-xl border border-zinc-800 bg-zinc-950 p-4 space-y-3"
+      >
+        <div class="flex flex-wrap items-center gap-2 text-sm">
+          <span class="text-zinc-500">Type</span>
+          <span
+            id="res-category"
+            class="px-2 py-0.5 rounded border border-zinc-700 bg-zinc-800 text-white font-medium"
+          ></span>
+          <span class="text-zinc-500 ml-2">Urgency</span>
+          <span
+            id="res-urgency"
+            class="px-2 py-0.5 rounded border font-medium"
+          ></span>
+        </div>
+        <p class="text-xs text-zinc-500">
+          <span id="res-time"></span> round trip.{" "}
+          <span id="res-remaining"></span> demo requests left today.
+        </p>
+      </div>
+    </section>
+
+    <!-- How it works -->
+    <section class="space-y-4">
+      <h2 class="text-lg font-semibold text-white tracking-tight">
+        What happens to your text
+      </h2>
+      <ol class="space-y-2">
+        {steps.map((s, i) => (
+          <li class="flex gap-3 rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-4">
+            <span class="shrink-0 w-6 h-6 rounded-full bg-zinc-800 text-zinc-300 text-xs font-mono flex items-center justify-center">
+              {i + 1}
+            </span>
+            <div>
+              <p class="text-sm font-medium text-white">{s.title}</p>
+              <p class="text-xs text-zinc-400 mt-0.5 leading-relaxed">
+                {s.desc}
+              </p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
+
+    <p class="text-xs text-zinc-500 border-t border-zinc-800/60 pt-4 leading-relaxed">
+      Please do not enter personal or confidential information. Your text is
+      sent to a third-party AI provider, and free tiers may use prompts to
+      improve their products. The demo is limited to 100 requests per day, so it
+      can be busy at times.
+    </p>
+  </main>
+</div>
+
+<script>
+  const API_URL = "https://telemetry.satriaimaniar.my.id/api/demo/triage";
+  const MAX = 500;
+
+  const form = document.getElementById("triage-form") as HTMLFormElement | null;
+  const input = document.getElementById(
+    "triage-text",
+  ) as HTMLTextAreaElement | null;
+  const count = document.getElementById("triage-count");
+  const button = document.getElementById(
+    "triage-submit",
+  ) as HTMLButtonElement | null;
+  const resultBox = document.getElementById("triage-result");
+  const errorBox = document.getElementById("triage-error");
+
+  // Class ditulis lengkap (jangan dirakit) supaya Tailwind ikut membundelnya
+  const CATEGORY: Record<string, string> = {
+    bug: "Bug report",
+    saran: "Suggestion",
+    pertanyaan: "Question",
+    pujian: "Praise",
+    lainnya: "Other",
+  };
+  const URGENCY: Record<string, { label: string; cls: string }> = {
+    rendah: {
+      label: "Low",
+      cls: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
+    },
+    sedang: {
+      label: "Medium",
+      cls: "bg-amber-500/10 text-amber-400 border-amber-500/20",
+    },
+    tinggi: {
+      label: "High",
+      cls: "bg-red-500/10 text-red-400 border-red-500/20",
+    },
+  };
+
+  if (form && input && count && button && resultBox && errorBox) {
+    const setText = (id: string, value: string) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = value; // textContent saja: aman dari injeksi HTML
+    };
+
+    const updateCount = () => {
+      count.textContent = `${input.value.length} / ${MAX}`;
+    };
+    input.addEventListener("input", updateCount);
+    updateCount();
+
+    document.querySelectorAll<HTMLButtonElement>(".sample-btn").forEach((b) => {
+      b.addEventListener("click", () => {
+        input.value = b.dataset.text ?? "";
+        updateCount();
+        input.focus();
+      });
+    });
+
+    const showError = (message: string) => {
+      resultBox.classList.add("hidden");
+      errorBox.textContent = message;
+      errorBox.classList.remove("hidden");
+    };
+
+    const messageFor = (status: number, detail: string) => {
+      if (status === 400)
+        return "The text is empty or longer than 500 characters. Shorten it and try again.";
+      if (status === 429) {
+        return /harian/i.test(detail)
+          ? "The daily demo limit has been reached. Please come back tomorrow."
+          : "Too many requests in a short time. Wait a minute and try again.";
+      }
+      if (status === 503)
+        return "The demo is busy or temporarily offline. Please try again in a few minutes.";
+      return `Something went wrong (HTTP ${status}). Please try again later.`;
+    };
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const text = input.value.trim();
+      if (!text) {
+        showError("Type some feedback first, or pick one of the examples.");
+        return;
+      }
+      if (text.length > MAX) {
+        showError(
+          "The text is longer than 500 characters. Shorten it and try again.",
+        );
+        return;
+      }
+
+      errorBox.classList.add("hidden");
+      resultBox.classList.add("hidden");
+      button.disabled = true;
+      button.textContent = "Analyzing...";
+
+      const startedAt = performance.now();
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 45000);
+
+      try {
+        const response = await fetch(API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text }),
+          signal: controller.signal,
+        });
+        const data = await response.json().catch(() => ({}));
+
+        if (!response.ok || !data.ok) {
+          showError(messageFor(response.status, String(data.detail ?? "")));
+          return;
+        }
+
+        const ms = Math.round(performance.now() - startedAt);
+        const urgency = URGENCY[data.urgency] ?? URGENCY.sedang;
+
+        setText("res-category", CATEGORY[data.category] ?? CATEGORY.lainnya);
+        setText("res-urgency", urgency.label);
+        const urgencyEl = document.getElementById("res-urgency");
+        if (urgencyEl)
+          urgencyEl.className = `px-2 py-0.5 rounded border font-medium ${urgency.cls}`;
+        setText(
+          "res-time",
+          ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${ms} ms`,
+        );
+        setText("res-remaining", String(data.remaining_today ?? "?"));
+        resultBox.classList.remove("hidden");
+      } catch {
+        showError(
+          "Could not reach the demo server. It may be offline, or your connection dropped.",
+        );
+      } finally {
+        clearTimeout(timer);
+        button.disabled = false;
+        button.textContent = "Analyze feedback";
+      }
+    });
+  }
+</script>
