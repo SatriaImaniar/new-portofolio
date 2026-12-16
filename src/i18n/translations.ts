@@ -124,7 +124,7 @@ export const translations = {
     "contact.openRoles": "Open for remote contracts and production engineering roles.",
 
     // Footer
-    "footer.credit": "Architected with Astro · Deployed on Linux · Zero Slop",
+    "footer.credit": "Architected with Astro · Deployed on Linux ",
     "footer.backToTop": "Back to top",
 
     // Enterprise Demo
@@ -334,7 +334,7 @@ export const translations = {
     "contact.openRoles": "Terbuka untuk kontrak remote dan rekayasa sistem produksi.",
 
     // Footer
-    "footer.credit": "Dirancang dengan Astro · Dideploy di Linux · Zero Slop",
+    "footer.credit": "Dirancang dengan Astro · Dideploy di Linux",
     "footer.backToTop": "Kembali ke atas",
 
     // Enterprise Demo (Indonesian)
